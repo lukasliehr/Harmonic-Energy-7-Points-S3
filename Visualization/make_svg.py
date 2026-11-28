@@ -9,9 +9,20 @@ and two orthogonal great circles become two linked circles. The centre of the pr
 `P = (cos α, sin α, cos β, sin β) / √2`, which has the same distance from the great circle of the square
 and from the great circle of the triangle. Then the two circles have the radius √2, their centres are the
 points `(0, 0, ±1)`, and they lie in two orthogonal planes through the vertical axis. For `α = π/4` and
-`β = π/3` a rotation of 180 degrees about this axis maps the picture to itself, so the animation only stores
-a turn of 180 degrees and repeats it. Between the stored positions the browser interpolates. The program
-uses the standard library of Python only.
+`β = 0` a rotation of 180 degrees about this axis maps the picture to itself, so the animation only stores
+a turn of 180 degrees and repeats it. Between the stored positions the browser interpolates.
+
+The projection enlarges the part of a circle near its centre `P`, so the points of a circle are not evenly
+spaced in the picture. With `α = π/4` the centre lies in the direction of the middle of a side of the square,
+and with `β = 0` in the direction of a vertex of the triangle. Then the points lie on all parts of both
+circles: two vertices of the square at the widest place of their circle and two near its lower end, one vertex
+of the triangle at the far end of its circle and two near the other end. Among the four choices with the
+symmetry above, this is the one for which the points cover each other least during a turn: two of them
+touch in the picture for 5 percent of the time, against 23 to 33 percent for the three other choices. The
+legend draws the two polygons flat and in the same position: the upper side of the square and the lower
+vertex of the triangle are the parts that the projection enlarges.
+
+The program uses the standard library of Python only.
 """
 import math
 import os
@@ -32,7 +43,7 @@ energy = sum(1 / sum((a - b) ** 2 for a, b in zip(X[i], X[j])) for i in range(N)
 assert abs(energy - 19 / 2) < 1e-12 and all(abs(dot(p, p) - 1) < 1e-12 for p in X)
 
 # ---- the stereographic projection -----------------------------------------------------------------
-ALPHA, BETA = math.pi / 4, math.pi / 3
+ALPHA, BETA = math.pi / 4, 0.0
 R2 = math.sqrt(0.5)
 POLE = (R2 * math.cos(ALPHA), R2 * math.sin(ALPHA), R2 * math.cos(BETA), R2 * math.sin(BETA))
 # an orthonormal basis of the hyperplane orthogonal to the centre of the projection
@@ -56,7 +67,7 @@ for i, q in enumerate(IMAGE):
     c = CIRCLE[i]
     assert abs(q[1 - c]) < 1e-12 and abs(math.dist(q, (0, 0, CENTRE[c])) - RING) < 1e-12
 AXIS_POINT = [i for i in range(N) if abs(IMAGE[i][0]) < 1e-9 and abs(IMAGE[i][1]) < 1e-9]
-assert AXIS_POINT == [6]                 # one vertex of the triangle lies on the axis
+assert AXIS_POINT == [4]                 # a vertex of the triangle lies on the axis: the far end of its circle
 
 # the rotation of 180 degrees about the axis maps the picture to itself
 PARTNER = [min(range(N), key=lambda j: math.dist((-IMAGE[i][0], -IMAGE[i][1], IMAGE[i][2]), IMAGE[j]))
@@ -203,15 +214,17 @@ def point(i):
             + animation("animate", "opacity", near) + "</circle></g>")
 
 
-def axis_point():
-    """The vertex of the triangle on the axis does not move, and its depth is zero."""
-    x, y = screen(0.0, 0.0, IMAGE[AXIS_POINT[0]][2])
+def axis_point(i):
+    """A vertex on the axis does not move, and its depth is zero."""
+    x, y = screen(0.0, 0.0, IMAGE[i][2])
     at = f'cx="{num(x)}" cy="{num(y)}" r="{num(BALL, 2)}"'
-    g = GRAD[CIRCLE[AXIS_POINT[0]]]
+    g = GRAD[CIRCLE[i]]
     return f'<circle {at} fill="url(#{g}f)"/><circle {at} fill="url(#{g})" opacity=".5"/>'
 
 
-AXIS_HALF = HALVES.index((CIRCLE[AXIS_POINT[0]], 1))   # a half of the circle of the vertex on the axis
+def axis_half(i):
+    """A half of the circle of a vertex on the axis."""
+    return HALVES.index((CIRCLE[i], 1))
 
 
 def body():
@@ -223,9 +236,11 @@ def body():
         for h in range(4):
             parts.append(switched(halves[h], lambda th, h=h, slot=slot: slot_of(h, th) == slot))
         if slot == 1:
-            # while the circle of the triangle is the inner one, the other circle may pass in front of this vertex
-            parts.append(switched(axis_point(), lambda th: slot_of(AXIS_HALF, th) == 1))
-    parts.append(switched(axis_point(), lambda th: slot_of(AXIS_HALF, th) != 1))
+            # while the circle of a vertex on the axis is the inner one, the other circle may pass in front of it
+            for i in AXIS_POINT:
+                parts.append(switched(axis_point(i), lambda th, i=i: slot_of(axis_half(i), th) == 1))
+    for i in AXIS_POINT:
+        parts.append(switched(axis_point(i), lambda th, i=i: slot_of(axis_half(i), th) != 1))
     return [p for p in parts if p]
 
 
@@ -301,7 +316,7 @@ def svg():
         f'<tspan x="{TX}" y="121">equilateral triangle</tspan></text>',
         # the two circles as they are: each one flat, in its own plane
         shape(172, 0, 4, math.pi / 4, "Four points: a square", "on a great circle"),
-        shape(238, 1, 3, 0.0, "Three points: an equilateral triangle", "on the orthogonal great circle"),
+        shape(238, 1, 3, math.pi, "Three points: an equilateral triangle", "on the orthogonal great circle"),
         f'<text font-size="12.5" fill="{MUTED}">'
         f'<tspan x="{TX}" y="290">Left: both circles in a stereographic projection of S³.</tspan>'
         f'<tspan x="{TX}" y="308">It shows that they are linked, but it changes the spacing</tspan>'
