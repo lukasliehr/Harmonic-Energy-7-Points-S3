@@ -1,0 +1,456 @@
+\documentclass[reqno,a4paper,11pt]{amsart}
+
+\addtolength{\hoffset}{-0.6cm}
+\addtolength{\textwidth}{1.2cm}
+
+\numberwithin{equation}{section}
+
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amsthm, amssymb}
+\usepackage{mathtools}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\usepackage{booktabs}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+
+\emergencystretch=2em
+
+\def\R{{\mathbb R}}
+\def\C{{\mathbb C}}
+\def\Z{{\mathbb Z}}
+\def\N{{\mathbb N}}
+\newcommand{\Sph}{\mathbb{S}}
+\newcommand{\lean}[1]{\texttt{#1}}
+\newcommand{\file}[1]{\nolinkurl{#1}}
+
+\begin{document}
+
+\title[The harmonic energy of seven points on the three-sphere]{The minimal harmonic energy of seven points\\ on the three-sphere: the arguments of the proof}
+
+\date{November 2026}
+
+\begin{abstract}
+This note accompanies the Lean verification of the minimal harmonic energy of seven points on the sphere $\Sph^3$. It states the theorem, the statements that the proof takes from its certificates, and the analytic arguments that lead from these statements to the theorem. All of it is verified in Lean; the note names the theorems of Lean that correspond to its statements.
+\end{abstract}
+
+\maketitle
+
+\section{The theorem}\label{sec:theorem}
+
+A \emph{configuration} is a family $x = (x_1, \dots, x_7)$ of seven points of $\R^4$. If its points are distinct, then
+$$
+E(x) = \sum_{i<j} \frac{1}{|x_i - x_j|^2}
+$$
+is its \emph{harmonic energy}. Up to a constant factor, the function $x \mapsto |x|^{-2}$ is the fundamental solution of the Laplace equation on $\R^4$. Hence $E(x)$ is the electrostatic energy of seven unit charges at the points of $x$. We ask for the configurations of distinct points of the unit sphere $\Sph^3 \subseteq \R^4$ with the least harmonic energy. Throughout, the \emph{energy} of a configuration is its harmonic energy. Let $C^* = (c_1, \dots, c_7)$ be the configuration that consists of the four points $(\pm 1, 0, 0, 0)$ and $(0, \pm 1, 0, 0)$ and of the three points
+$$
+\Big( 0, \ 0, \ \cos \frac{2 \pi k}{3}, \ \sin \frac{2 \pi k}{3} \Big), \qquad k = 0, 1, 2:
+$$
+a square on a great circle, and an equilateral triangle on the great circle of the orthogonal plane.
+
+\begin{theorem}[The minimal harmonic energy of $7$ points on $\Sph^3$]\label{thm:harmonic7}
+The points of $C^*$ are seven distinct points of the unit sphere of $\R^4$, and $E(C^*) = \tfrac{19}{2}$. Let $x_1, \dots, x_7$ be distinct points of the unit sphere of $\R^4$. Then
+$$
+E(x) \geq \frac{19}{2} ,
+$$
+and equality holds if and only if there are an orthogonal matrix $U$ and a permutation $\sigma$ of $\{1, \dots, 7\}$ such that $x_i = U c_{\sigma(i)}$ for all $i$.
+\end{theorem}
+
+So the least harmonic energy of seven points on the three-sphere is $\tfrac{19}{2}$, and the minimizer is unique up to orthogonal maps and relabelling.
+
+{\sloppy In Lean the theorem is \lean{Harmonic7S3.harmonic\_energy\_7\_points\_S3}. The file \file{Showcase.lean} states it with Mathlib alone: the Euclidean space $\R^4$ with its norm, finite sums, the cosine and the sine, linear isometries and permutations. The file \file{Showcase_WithProofs.lean} contains the same statement with its proof. The library states the theorem with coordinates, as the proposition \lean{S3N7.Harmonic7} of the file \file{LeanCode/S3N7/Statement.lean}. The theorem \lean{N7Cert.harmonic7} is a proof of this proposition, and \file{Showcase_WithProofs.lean} passes from it to the form of \file{Showcase.lean}. These theorems depend on the three standard axioms \lean{propext}, \lean{Classical.choice} and \lean{Quot.sound} only.\par}
+
+\emph{The structure of the proof.} Let $f(t) = 1/(2-2t)$. For a configuration $x$ of distinct points of $\Sph^3$ we write $t_{ij} = \langle x_i, x_j \rangle$, so that $|x_i - x_j|^2 = 2 - 2 t_{ij}$ and $E(x) = \sum_{i<j} f(t_{ij})$. Let
+$$
+T = \tfrac{37}{100}, \qquad \theta = -\tfrac{17}{20} .
+$$
+The proof is a proof by exclusion. A linear programming bound shows that $E(x) \leq \tfrac{19}{2}$ implies $t_{ij} < T$ for all $i \neq j$. The configurations with this property are divided into seven cells by their most negative inner products: a pair of points with an inner product of at most $\theta$ is \emph{near}, which is short for nearly antipodal, and the cells are distinguished by the near pairs and their inner products. For six cells, certificates of three-point bounds show $E > \tfrac{19}{2}$. The seventh cell contains the minimizer. Its certificate bounds a penalty, which measures the deviations of the inner products from those of $C^*$, by the excess of the energy over $\tfrac{19}{2}$ and a small number. A local theorem then shows $E \geq \tfrac{19}{2}$ for the configurations with a small penalty, with equality only for the inner products of $C^*$, and a configuration with these inner products arises from $C^*$ by an orthogonal map.
+
+The proof has a computational part and an analytic part. The computational part consists of three statements, (C1) to (C3), each of which is established by certificates: finite data, on which the kernel of Lean evaluates a checker whose soundness is a theorem of Lean, or which enter a proof in Lean directly. Section \ref{sec:computational} contains these statements. Section \ref{sec:analytic} contains the analytic arguments, the statements (A1) to (A7), which lead from them to Theorem \ref{thm:harmonic7}. Section \ref{sec:lean} lists the parts of the proof in Lean.
+
+\section{The computational statements}\label{sec:computational}
+
+Table \ref{tab:s3n7} lists the computational statements in the order of the proof, with their theorems in Lean. The statements (C2) and (C3) concern certificates of the typed three-point bound. We state this bound as a theorem about points of $\Sph^3$ (Theorem \ref{thm:typed}), and we describe the data of a certificate and what the kernel checks.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}lp{0.52\textwidth}p{0.34\textwidth}@{}}
+\toprule
+ & computational statement & Lean \\
+\midrule
+(C1) & separation: $E(x) \leq \tfrac{19}{2}$ implies $t_{ij} < T$ & \lean{S3N7.separation} \\
+(C2) & every configuration of one of the six cells a, b$_1$, b$_2$, c$_2$, c$_3$, d has an energy above $\tfrac{19}{2}$ & \lean{N7Cert.exclA}, \lean{exclB1}, \lean{exclB2}, \lean{exclC2}, \lean{exclC3}, \lean{exclD} \\
+(C3) & in the cell c$_1$ the penalty is at most $50 \, (E - \tfrac{19}{2}) + \tfrac{1}{600}$ & \lean{N7Cert.core} \\
+\bottomrule
+\end{tabular}
+\medskip
+\caption{The computational statements of the proof of Theorem \ref{thm:harmonic7}. The certificate of (C1) is a part of the file \file{LeanCode/S3N7/Separation.lean}; those of (C2) and (C3) are the modules of the folder \file{Certificates/}.}\label{tab:s3n7}
+\end{table}
+
+\subsection{Separation}\label{sec:s3n7sep}
+
+The statement (C1) is a linear programming bound in the sense of Delsarte and Yudin. Let $U_0 = 1$, $U_1(t) = 2t$, $U_2(t) = 4t^2 - 1$ and $U_3(t) = 8t^3 - 4t$ be the Chebyshev polynomials of the second kind up to the degree $3$. Up to positive factors they are the Gegenbauer polynomials of the sphere $\Sph^3$.
+
+\begin{theorem}[Linear programming bound with a marked pair]\label{thm:lpmarked}
+Let $g = g_0 U_0 + g_1 U_1 + g_2 U_2 + g_3 U_3$ with real numbers $g_0$ and $g_1, g_2, g_3 \geq 0$, and let $\chi, T \in \R$. Suppose that $(2-2t) \, g(t) \leq 1$ for all $t \in [-1,1]$ and that $(2-2t) \, (g(t) + \chi) \leq 1$ for all $t \in [T,1]$. Let $x_1, \dots, x_n \in \Sph^3$ be distinct points such that $\langle x_i, x_j \rangle \geq T$ for some $i \neq j$. Then
+$$
+\sum_{i<j} \frac{1}{|x_i - x_j|^2} \;\geq\; \frac{n^2 g_0 - n \, g(1)}{2} + \chi .
+$$
+\end{theorem}
+
+This is the theorem \lean{CAP.LP.lp\_marked} (\file{LeanCode/CAP/Schema/LP/Sphere3.lean}). The proof uses that the kernels $U_k$ are positive definite on $\Sph^3$: $\sum_{i,j} U_k(\langle x_i, x_j \rangle) \geq 0$ for $k = 1, 2, 3$. This is proved by sums of squares. For vectors $a, b \in \R^4$ let $A = \langle a, b \rangle$ and $W = |a|^2 |b|^2$. The forms $2A$, $4A^2 - W$ and $8A^3 - 4AW$ agree with $U_1$, $U_2$, $U_3$ at unit vectors, and each of them is a sum $\sum_m c_m \, h_m(a) \, h_m(b)$ with numbers $c_m > 0$ and polynomials $h_m$ in four variables; in Lean each of the three identities is proved by the tactic \texttt{ring} (\file{LeanCode/CAP/Schema/LP/Gegenbauer4.lean}). With the sum of the kernels the proof is the usual one: the sum of $g$ over all pairs of indices is at least $n^2 g_0$, its diagonal is $n \, g(1)$, every pair of distinct points satisfies $g \leq f$, and the marked pair satisfies $g + \chi \leq f$.
+
+\emph{The certificate.} The certificate consists of the numbers
+\begin{gather*}
+g_0 = \tfrac{4777083519081033}{8589934592000000}, \qquad g_1 = \tfrac{523592819989}{2^{41}}, \qquad g_2 = \tfrac{5843852299}{3 \cdot 2^{35}}, \\
+g_3 = 0, \qquad \chi = \tfrac{17}{200},
+\end{gather*}
+and of two certificates for the polynomials $h = 1 - (2-2t) g$ and $h_\chi = 1 - (2-2t)(g + \chi)$ of degree three. Both are data of a few numbers, and we use no checker for the kernel. For $h$, whose minimum on $[-1,1]$ is $1.9 \cdot 10^{-6}$, it is the identity
+$$
+h(t) = (1+t) \, \big( a \, (1 + r t)^2 + \gamma \, t^2 \big) + (1-t) \, \big( a' \, (1 + r' t)^2 + \gamma' \, t^2 \big)
+$$
+with positive rational numbers $a, \gamma, a', \gamma'$ and rational numbers $r, r'$; for example $a = \tfrac{113327}{10^8}$ and $r = \tfrac{2266157}{113327}$. For $h_\chi$ it is the list of the four coefficients of $3435973836800000000 \cdot 63^3 \, h_\chi$ in the Bernstein polynomials $(100t - 37)^k (100 - 100t)^{3-k}$ of the interval $[T, 1]$, which are positive. The tactic \texttt{ring} verifies both identities, and the two inequalities follow. Theorem \ref{thm:lpmarked} with $n = 7$ then gives the bound $\tfrac{326474145631289897}{34359738368000000} = 9.5016\ldots$ for a configuration with a pair of inner product at least $T$, and this number exceeds $\tfrac{19}{2}$.
+
+\begin{theorem}[Separation, (C1)]\label{thm:separation}
+Let $x_1, \dots, x_7 \in \Sph^3$ be distinct points with $\sum_{i<j} |x_i - x_j|^{-2} \leq \tfrac{19}{2}$. Then $\langle x_i, x_j \rangle < \tfrac{37}{100}$ for all $i \neq j$.
+\end{theorem}
+
+This is the theorem \lean{S3N7.separation} (\file{LeanCode/S3N7/Separation.lean}).
+
+\subsection{The typed three-point bound}\label{sec:typed}
+
+A certificate of the typed three-point bound divides the points into classes. Let $q$ be the number of classes and let $n_a$ be the number of points of the class $a$. A \emph{pair class} is a set $\{a, b\}$ of classes for which two points with these classes exist. The certificate contains
+\begin{itemize}
+    \item a number $K \leq 8$, the largest degree of the kernels;
+    \item for every pair class $\{a,b\}$ an interval $I_{ab} = [\alpha_{ab}, \beta_{ab}]$ with rational ends and $\beta_{ab} < 1$, which is to contain the inner products of the pairs of points of these classes, and a polynomial $q_{ab}$ in one variable, the \emph{penalty}, which may be zero;
+    \item for every class $r$, the \emph{root class}, and every $0 \leq k \leq K$ an integer matrix $L^r_k$, whose rows are indexed by the pairs $(\beta, i)$ of a class $\beta$ and an index $i \geq 0$;
+    \item for every pair class $\{a,b\}$ and every class $c$ but one a polynomial $\psi_{ab \to c}$ in one variable, the \emph{share} of the pair class for the class $c$;
+    \item for every triple of classes $a \leq b \leq c$, a \emph{pattern}, a number $c_{abc}$.
+\end{itemize}
+The matrix $F^r_k = 2^{-80} \, L^r_k (L^r_k)^T$ is the \emph{block} of the root class $r$ and of $k$; it is positive semidefinite by its form. Let $Q_k = R_k / k!$ with the polynomials $R_0 = 1$, $R_1 = A$, $R_{k+1} = (2k+1) A R_k - k^2 W R_{k-1}$ in $A = t - uv$ and $W = (1-u^2)(1-v^2)$. For a pair class $\{r, \beta\}$ let $p^{r\beta}_i = T_i \circ \xi$, where $T_i$ is the Chebyshev polynomial of the first kind and $\xi$ is the affine function that maps $I_{r\beta}$ onto $[-1,1]$. The \emph{rooted form} of the root class $r$ for the classes $\beta$ and $\gamma$ is
+$$
+s_{r;\beta\gamma}(u,v,t) = \sum_{k=0}^{K} Q_k(u,v,t) \sum_{i,j} F^r_k\big[(\beta,i),(\gamma,j)\big] \, p^{r\beta}_i(u) \, p^{r\gamma}_j(v) .
+$$
+For a point $x$ of the class $r$, the root, and points $y$, $z$ of the classes $\beta$, $\gamma$ it is evaluated at $u = \langle x, y \rangle$, $v = \langle x, z \rangle$, $t = \langle y, z \rangle$. For a pair class $\{a,b\}$ let $m_c = n_c - \delta_{ca} - \delta_{cb}$ be the number of the points of the class $c$ besides one point of the class $a$ and one of the class $b$. The certificate names one class with $m_c > 0$, the \emph{residual class} of the pair class, and the share of this class is defined by the \emph{share equation}
+\begin{equation}\label{eq:shareeq}
+\sum_{c} m_c \, \psi_{ab \to c}(w) = f(w) - q_{ab}(w) - s_{a;bb}(w,w,1) - s_{b;aa}(w,w,1) .
+\end{equation}
+The \emph{slack} of the pattern $a \leq b \leq c$ is
+\begin{align*}
+\lambda_{abc}(u,v,t) = {} & \psi_{ab \to c}(u) + \psi_{ac \to b}(v) + \psi_{bc \to a}(t) \\
+& - 2 \, \big( s_{a;bc}(u,v,t) + s_{b;ac}(u,t,v) + s_{c;ab}(v,t,u) \big) ,
+\end{align*}
+and its \emph{domain} is
+$$
+D_{abc} = \big\{ (u,v,t) \in I_{ab} \times I_{ac} \times I_{bc} \; : \; 1 + 2uvt - u^2 - v^2 - t^2 \geq 0 \big\} .
+$$
+
+\begin{theorem}[Typed three-point bound]\label{thm:typed}
+Suppose that $\lambda_{abc} \geq c_{abc}$ on $D_{abc}$ for every pattern $a \leq b \leq c$ for which three points with these classes exist. Let $x_1, \dots, x_N \in \Sph^3$ be points with classes $a_1 \leq \dots \leq a_N$ such that the class $a$ has $n_a$ points and such that $\langle x_i, x_j \rangle \in I_{a_i a_j}$ for all $i \neq j$. Then
+$$
+\sum_{i<j} \Big( f\big(\langle x_i, x_j \rangle\big) - q_{a_i a_j}\big(\langle x_i, x_j \rangle\big) \Big) \;\geq\; \sum_{i<j<k} c_{a_i a_j a_k} .
+$$
+\end{theorem}
+
+This is the theorem \lean{S3N7.cell\_bound} (\file{LeanCode/S3N7/Typed.lean}). The proof has three parts, the three hypotheses of a summation over the indices of the points (\lean{CAP.Wsos.typed\_sum}).
+\begin{itemize}
+    \item \emph{The rooted forms are positive} (\lean{S3N7.sform\_sum\_nonneg}). For a root $x_i$ the sum
+    $$
+    \sum_{j,k \neq i} s_{a_i; a_j a_k}\big(\langle x_i, x_j \rangle, \langle x_i, x_k \rangle, \langle x_j, x_k \rangle\big)
+    $$
+    over all pairs of the other points, the pairs with $j = k$ included, is nonnegative. Let $y_j = x_j - \langle x_i, x_j \rangle x_i$. These vectors lie in the orthogonal complement of $x_i$, which has an orthonormal basis of three vectors, and $A = \langle y_j, y_k \rangle$, $W = |y_j|^2 |y_k|^2$ at the three inner products. For vectors $a, b \in \R^3$ with $A = \langle a, b \rangle$ and $W = |a|^2 |b|^2$ the number $R_k$ is $k! \, |a|^k |b|^k P_k(\cos \angle(a,b))$ with the Legendre polynomial $P_k$, and by the addition theorem of the spherical harmonics it is a combination, with positive coefficients, of products $h(a) h(b)$ of $2k+1$ harmonic polynomials $h$. For $k \leq 8$ these identities are written out in \file{LeanCode/CAP/Wsos/Legendre.lean}, and each of them is proved by the tactic \texttt{ring}. Hence the matrix with the entries $R_k(\langle y_j, y_k \rangle, |y_j|^2 |y_k|^2)$ is positive semidefinite (\lean{CAP.Wsos.qV\_quad\_nonneg}), and with $F^r_k = 2^{-80} L L^T$ the sum is a sum of quadratic forms of these matrices.
+    \item \emph{The share equation at points} (\lean{S3N7.share\_eq}). For $i \neq j$ the sum of the shares $\psi_{a_i a_j \to a_k}(\langle x_i, x_j \rangle)$ over the further points $x_k$ is the left-hand side of \eqref{eq:shareeq}, since $m_c$ is the number of the further points of the class $c$. On the right-hand side, $s_{a;bb}(w,w,1)$ is the rooted form of the root $x_i$ at the pair $(x_j, x_j)$: at $(w, w, 1)$ one has $W = A^2$ and $Q_k = A^k$.
+    \item \emph{The inequality of the patterns.} For three points whose classes are in order it is the hypothesis, because the Gram determinant $1 + 2uvt - u^2 - v^2 - t^2$ of three unit vectors is nonnegative (\lean{S3N7.gram3\_nonneg}). The slack at three points is symmetric in the points, since the blocks are symmetric.
+\end{itemize}
+The summation adds the inequalities of all triples of distinct points, replaces the shares by the share equation and removes the rooted forms by their positivity.
+
+\subsection{The inequality of a pattern}\label{sec:pattern}
+
+The hypothesis of Theorem \ref{thm:typed} is an inequality between functions of three variables for every pattern. We describe how the kernel of Lean verifies it. All data are integers.
+
+\emph{The polynomial of a pattern.} Let $q_0$ be a common denominator of the ends of the intervals, and write $q_0 \, \alpha_{ab} = l_{ab}$ and $q_0 \, (\beta_{ab} - \alpha_{ab}) = w_{ab}$. For a pattern $(a,b,c)$ we use the \emph{local coordinates} $s = (s_1, s_2, s_3) \in [0,1]^3$ of its box:
+$$
+q_0 u = l_{ab} + w_{ab} s_1, \qquad q_0 v = l_{ac} + w_{ac} s_2, \qquad q_0 t = l_{bc} + w_{bc} s_3 .
+$$
+Let $d_w = q_0 - q_0 w$ and $D = d_u d_v d_t$, which is positive on the box. The blocks carry the denominator $2^{80}$, the kernel $Q_k$ the denominator $k! \, q_0^{2k}$, the coefficients of the shares the denominator $2^{40}$, and the penalties a denominator $\delta \, q_0^{p}$; every number $m_c$ divides $60$. With $S = K! \, q_0^{2K} \cdot 2^{80} \cdot 60 \cdot \delta \, q_0^{p}$,
+\begin{equation}\label{eq:H}
+H(s) = 2 \, S \, D \, \big( \lambda_{abc}(u,v,t) - c_{abc} \big)
+\end{equation}
+is a polynomial in $s$ with integer coefficients, where $c_{abc}$ is a multiple of $2^{-40}$. Its degree in each variable is at most $n = 2K + 1$. The \emph{constraint} of the pattern is the polynomial
+$$
+\Gamma(s) = - q_0^3 \, \big( 1 + 2uvt - u^2 - v^2 - t^2 \big) \, D ,
+$$
+which is at most $0$ exactly at the points of the box that belong to the domain $D_{abc}$. So the inequality of the pattern follows from the statement
+\begin{equation}\label{eq:pathold}
+\text{for all } s \in [0,1]^3: \qquad \Gamma(s) \leq 0 \;\Longrightarrow\; H(s) \geq 0 .
+\end{equation}
+
+\emph{One program, several readings.} The checker contains one program that computes $H$ from the data of the certificate by sums, differences, products and natural constants: the variables $q_0 w$ and $d_w$, the Chebyshev polynomials of the local coordinates and the kernels by their recurrences, the rooted forms, the penalties and the shares (\lean{S3N7.slackA}, \file{LeanCode/S3N7/Kernel.lean}). The program is written for an arbitrary type with these four operations, and it is used with four such types.
+\begin{itemize}
+    \item \emph{Numbers that stand for polynomials.} A polynomial in $s$ of degree at most $n$ in each variable is one natural number: with $m = n + 1$, the coefficient of $s_1^{e_1} s_2^{e_2} s_3^{e_3}$ stands at the slot $e_1 + m e_2 + m^2 e_3$ of width $W$ bits, and all arithmetic is modulo $2^M$ with $M = W m^3$. The program is run with $s_1 = 2^W$, $s_2 = 2^{Wm}$, $s_3 = 2^{Wm^2}$; this is what the kernel evaluates, and the result is the number of $H$.
+    \item \emph{Bounds.} With natural numbers and with sums in the place of differences the program yields a bound for the sum of the absolute values of the coefficients of $H$; with the operations $\max$ and $+$ it yields bounds for the degrees of $H$ in the three variables. The checker tests that these degrees are at most $n$ and that the bound is below $2^{W-1}$, so that the slots do not overflow.
+    \item \emph{Real numbers.} With real numbers the program yields the value $H(s)$, and \eqref{eq:H} is an identity between real numbers (\lean{S3N7.slackA\_eq}).
+\end{itemize}
+One theorem relates the four readings: a relation between two types that is compatible with the four operations is compatible with the program (\file{LeanCode/S3N7/Hom.lean}, \file{LeanCode/S3N7/Reading.lean}). The same holds for the constraint $\Gamma$ (\lean{S3N7.gramA}, \lean{S3N7.gramA\_eq}).
+
+\emph{Bernstein arrays.} For a box $B \subseteq [0,1]^3$ a polynomial of degree at most $n$ in each variable is a combination of the products of three Bernstein polynomials of the coordinates of $B$, which are nonnegative on $B$. The checker of the library (\file{LeanCode/CAP/Subdivision/}) computes arrays of $m^3$ natural numbers that are, up to a common positive factor and an offset, lower bounds for these coefficients; an array is again one natural number, with slots of $V$ bits. Let $2^{\rho}$ and $2^{\rho'}$ be the units in which the checker rounds the coefficients of $H$ and of $\Gamma$ down; since the monomials are nonnegative on $[0,1]^3$, this replaces $H$ and $\Gamma$ by polynomials that are not larger there. The certificate of a pattern contains the arrays $X_0$ of $H$ and $Y_0$ of $\Gamma$ for the box $[0,1]^3$, and the check \lean{S3N7.rootChk} verifies that they are the arrays that the checker computes from the data of the certificate.
+
+\emph{Trees.} The certificate of \eqref{eq:pathold} is a binary tree of bisections of the box $[0,1]^3$ (\lean{N14.Box.go}, \file{LeanCode/N14/Box/Kernel.lean}). At a bisection the checker passes from the arrays $X$, $Y$ of a box to those of its two halves, by the algorithm of de Casteljau with integers, rounding down. A leaf is of one of three kinds.
+\begin{itemize}
+    \item The entries of $X$ show that the coefficients of $H$ are nonnegative: then $H \geq 0$ on the box.
+    \item With a natural number $\mu$, the \emph{multiplier}, the entries of $X + \mu Y$ show that the coefficients of $H + \mu' \Gamma$ are nonnegative for a number $\mu' \geq 0$: then $H \geq - \mu' \Gamma \geq 0$ at the points of the box with $\Gamma \leq 0$.
+    \item The entries of $Y$ show that the coefficients of $\Gamma$ are positive: then no point of the box satisfies $\Gamma \leq 0$.
+\end{itemize}
+{\sloppy If the checker accepts the tree for the arrays $X_0$, $Y_0$, then \eqref{eq:pathold} holds (\lean{N14.Box.go\_sound}, \lean{S3N7.patHolds\_of}), and the inequality of the pattern follows (\lean{S3N7.slackHolds\_of}).\par}
+
+\emph{Parts of a tree.} The kernel keeps every intermediate array of an evaluation. A tree is therefore cut into parts of a few hundred nodes at most, and each part is checked by an evaluation of its own, in a module of its own: the check \lean{S3N7.partOk} computes the arrays of a node from $X_0$ and $Y_0$ along the path of bisections from the root and accepts the subtree below this node. The parts are combined by the theorems \lean{S3N7.part\_good} and \lean{S3N7.split\_walk} (\file{LeanCode/S3N7/Tree.lean}).
+
+The search for the trees and the multipliers uses the same integer arithmetic as the checker; it is not part of the proof. No floating-point number enters a check.
+
+\subsection{The certificates of the seven cells}\label{sec:cells-cert}
+
+A \emph{cell} consists of classes for the labels $1, \dots, 7$ and of an interval for every pair class. A labelled configuration \emph{lies in the cell} if the inner product of every two of its points lies in the interval of their classes. The seven cells of the proof are those of Table \ref{tab:cells}; the constants are
+$$
+L_{99} = -\tfrac{249}{500}, \qquad L_{95} = -\tfrac{321}{500}, \qquad L_{85} = -\tfrac{201}{250} .
+$$
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}llp{0.56\textwidth}r@{}}
+\toprule
+cell & classes & intervals & bound $- \tfrac{19}{2}$ \\
+\midrule
+a & $7$ & all pairs $[-\tfrac{19}{20}, T]$ & $5.76 \cdot 10^{-3}$ \\
+b$_1$ & $2, 5$ & pair $[-1, -\tfrac{99}{100}]$; pair--rest $[L_{99}, T]$; rest--rest $[\theta, T]$ & $1.40 \cdot 10^{-2}$ \\
+b$_2$ & $2, 5$ & pair $[-\tfrac{99}{100}, -\tfrac{19}{20}]$; pair--rest $[L_{95}, T]$; rest--rest $[\theta, T]$ & $2.86 \cdot 10^{-3}$ \\
+c$_1$ & $2, 2, 3$ & both pairs $[-1, -\tfrac{99}{100}]$; between two classes $[L_{99}, T]$; rest--rest $[\theta, T]$ & $-3.25 \cdot 10^{-5}$ \\
+c$_2$ & $2, 2, 3$ & first pair $[-1, -\tfrac{99}{100}]$, second pair $[-\tfrac{99}{100}, \theta]$; first pair--other points $[L_{99}, T]$; second pair--rest $[L_{85}, T]$; rest--rest $[\theta, T]$ & $1.99 \cdot 10^{-3}$ \\
+c$_3$ & $2, 2, 3$ & first pair $[-\tfrac{99}{100}, -\tfrac{19}{20}]$, second pair $[-\tfrac{99}{100}, \theta]$; first pair--other points $[L_{95}, T]$; second pair--rest $[L_{85}, T]$; rest--rest $[\theta, T]$ & $3.69 \cdot 10^{-3}$ \\
+d & $2, 2, 2, 1$ & the three pairs $[-1, \theta]$; all other pairs $[L_{85}, T]$ & $5.15 \cdot 10^{-3}$ \\
+\bottomrule
+\end{tabular}
+\medskip
+\caption{The seven cells (\lean{S3N7.specA}, \dots, \lean{S3N7.specD} of the file \file{LeanCode/S3N7/Spec.lean}), with the sizes of their classes. The classes of two points are the first pairs of labels, and the last class consists of the remaining points. The last column is the bound of the certificate of the cell, the sum of its constants $c_{abc}$ over the $35$ triples of points, minus $\tfrac{19}{2}$.}\label{tab:cells}
+\end{table}
+
+Every cell has one certificate, with the classes and the intervals of the cell. The certificate of the cell a has $K = 8$, the six others have $K = 6$. The certificates of the six cells other than c$_1$ have no penalty. For each of them the kernel accepts the checks of Section \ref{sec:pattern} for all patterns, and the sum of the constants over the $35$ triples of points exceeds $\tfrac{19}{2}$. With Theorem \ref{thm:typed} this is the statement (C2): every configuration of the cell has an energy above $\tfrac{19}{2}$.
+
+The certificate of the cell c$_1$ has the penalties $q = \tfrac{1}{50} (1 + t)$ for the two classes of two points, $q = \tfrac{1}{50} \, t^2$ for two different classes, and $q = \tfrac{1}{50} \, (t + \tfrac12)^2$ for the last class. For a labelled configuration $x$ we call
+$$
+P(x) = (1 + t_{12}) + (1 + t_{34}) + \sum_{\text{between two classes}} t_{ij}^2 + \sum_{5 \leq i < j \leq 7} \big( t_{ij} + \tfrac12 \big)^2
+$$
+its \emph{penalty}. The sum of the constants of this certificate is at least $\tfrac{19}{2} - \tfrac{1}{30000}$, and Theorem \ref{thm:typed} gives the statement (C3): for every configuration of the cell c$_1$,
+$$
+P(x) \leq 50 \, \big( E(x) - \tfrac{19}{2} \big) + \tfrac{1}{600} .
+$$
+
+The seven certificates have $44$ patterns. Their trees have $101{,}852$ nodes, which are checked in $575$ parts; the largest tree, of the pattern of three points of the last class of the cell c$_2$, has $58{,}363$ nodes. The degree is $n = 13$ for $K = 6$ and $n = 17$ for $K = 8$, the slots have $W = 256$ to $288$ bits for the numbers that stand for polynomials and $V = 160$ to $184$ bits for the arrays, and a multiplier has $36$ bits. The modules of a cell are in a folder of \file{Certificates/}; the module \lean{Bound} of the folder states the bound of the certificate (\lean{N7Cert.A.bound}, \dots, \lean{N7Cert.D.bound}), and the module \file{Certificates/Theorem/Harmonic7.lean} derives (C2) and (C3) from these bounds. There the kernel compares the classes, the intervals and the penalties of every certificate with those of its cell and evaluates the sum of the constants (\lean{S3N7.excl\_of\_cert}, \lean{S3N7.core\_of\_cert}).
+
+\section{The analytic arguments}\label{sec:analytic}
+
+Table \ref{tab:analytic} lists the analytic statements with their theorems in Lean; all of them are in the namespace \lean{S3N7} and in the files of \file{LeanCode/S3N7/}.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}lp{0.50\textwidth}p{0.36\textwidth}@{}}
+\toprule
+ & analytic statement & Lean \\
+\midrule
+(A1) & the points of $C^*$ are distinct points of the sphere, and $E(C^*) = \tfrac{19}{2}$ & \lean{onSphere\_Cstar}, \lean{injective\_Cstar}, \lean{energy\_Cstar} \\
+(A2) & the cap bound & \lean{inner\_ge\_cap}, \lean{capZ\_le} \\
+(A3) & every configuration has a chain labelling, and a chain labelling of a separated configuration lies in one of the seven cells & \lean{exists\_chain}, \lean{chain\_bounds}, \lean{cover} \\
+(A4) & from the bound of a certificate to the statement about its cell & \lean{excl\_of\_cert}, \lean{core\_of\_cert} \\
+(A5) & the local theorem & \lean{frame\_lower}, \lean{quad\_form}, \lean{local\_core} \\
+(A6) & the lower bound, with the inner products of the minimizer in the case of equality & \lean{lower\_and\_contacts} \\
+(A7) & rigidity, and the theorem from (C2) and (C3) & \lean{congruent\_of\_contacts}, \lean{harmonic7\_of} \\
+\bottomrule
+\end{tabular}
+\medskip
+\caption{The analytic statements of the proof of Theorem \ref{thm:harmonic7}.}\label{tab:analytic}
+\end{table}
+
+\subsection{The configuration \texorpdfstring{$C^*$}{C*} and the two forms of the energy}
+
+(A1) The values of the cosine and the sine at $\tfrac{2\pi}{3}$ and $\tfrac{4\pi}{3}$ are $-\tfrac12$ and $\pm \tfrac{\sqrt 3}{2}$. The squared distance of two points of $C^*$ is $4$ for the two antipodal pairs, $3$ for two vertices of the triangle and $2$ for all other pairs. Hence the points are distinct, and
+$$
+E(C^*) = \tfrac{2}{4} + \tfrac{3}{3} + \tfrac{16}{2} = \tfrac{19}{2} .
+$$
+The statement of the theorem uses coordinates, and the certificates use points of the Euclidean space with its inner product; the file \file{LeanCode/S3N7/Basic.lean} relates the two forms and shows that the energy does not depend on the labelling of the points.
+
+\subsection{The cap bound}\label{sec:cap}
+
+\begin{lemma}[Cap bound, (A2)]\label{lma:cap}
+Let $p, q, y$ be unit vectors and $0 \leq T \leq c$ with $c > 0$. If $\langle p, q \rangle \leq -c$ and $\langle q, y \rangle \leq T$, then
+$$
+\langle p, y \rangle \;\geq\; - \Big( c \, T + \sqrt{1 - c^2} \, \sqrt{1 - T^2} \Big) .
+$$
+\end{lemma}
+
+So a point that is not close to one point of a nearly antipodal pair is not far from the other one. For the proof let $a = \langle p, q \rangle$ and $b = \langle q, y \rangle$. The inequality of Cauchy and Schwarz for the vectors $p - a q$ and $y - b q$, whose squared lengths are $1 - a^2$ and $1 - b^2$, gives $\langle p, y \rangle \geq a b - \sqrt{1-a^2} \sqrt{1-b^2}$. With $a = -\cos \alpha$ and $b = \cos \beta$ the right-hand side is $-\cos(\alpha - \beta)$, where $0 \leq \alpha \leq \arccos c \leq \arccos T \leq \beta$, and the claim is $\cos(\beta - \alpha) \leq \cos(\arccos T - \arccos c)$. In Lean this step is an algebraic argument without angles (\lean{cap2d}).
+
+For $T = \tfrac{37}{100}$ and $c = \tfrac{99}{100}, \tfrac{19}{20}, \tfrac{17}{20}$ the lemma gives the lower bounds $L_{99}$, $L_{95}$, $L_{85}$ of Section \ref{sec:cells-cert}: the product of the two roots is at most $\tfrac{1317}{10000}$, $\tfrac{581}{2000}$ and $\tfrac{979}{2000}$, which is a comparison of the squares (\lean{capZ\_le}).
+
+\subsection{Chains and the seven cells}\label{sec:chains}
+
+A configuration with $t_{ij} < T$ for all $i \neq j$ is \emph{separated}. A labelling of a configuration is a \emph{chain} if the pair $(1,2)$ has the least inner product of all pairs, the pair $(3,4)$ the least one among the pairs of the labels $3, \dots, 7$, and the pair $(5,6)$ the least one among the pairs of the labels $5, 6, 7$. Every configuration has a chain labelling: choose the three pairs one after the other (\lean{exists\_chain}). Let $m_0 \leq m_1 \leq m_2$ be the inner products of the three pairs of a chain.
+
+\begin{lemma}[The cover, (A3)]\label{lma:cover}
+A chain labelling of a separated configuration of unit vectors lies in one of the seven cells of Table \ref{tab:cells}:
+\begin{itemize}
+    \item in the cell \textup{a} if $m_0 \geq -\tfrac{19}{20}$;
+    \item in the cell \textup{b}$_1$ or \textup{b}$_2$ if $m_0 < -\tfrac{19}{20}$ and $m_1 \geq \theta$, according to $m_0 \leq -\tfrac{99}{100}$ or not;
+    \item in the cell \textup{c}$_1$, \textup{c}$_2$ or \textup{c}$_3$ if $m_0 < -\tfrac{19}{20}$ and $m_1 < \theta \leq m_2$: in \textup{c}$_1$ if $m_0, m_1 \leq -\tfrac{99}{100}$, in \textup{c}$_2$ if $m_0 \leq -\tfrac{99}{100} < m_1$, and in \textup{c}$_3$ if $-\tfrac{99}{100} < m_0$;
+    \item in the cell \textup{d} if $m_2 < \theta$.
+\end{itemize}
+\end{lemma}
+
+For the proof let the first $p$ pairs of the chain be the classes of two points of the cell. The inner product of such a pair lies in its interval by the case. Every inner product is below $T$, because the configuration is separated, and at least $-1$. Let $x$ be a point of one of the $p$ pairs, let $x'$ be the other point of this pair, and let $y$ be a third point. Then $\langle x', y \rangle < T$, and if $\langle x, x' \rangle \leq -c$, Lemma \ref{lma:cap} bounds $\langle x, y \rangle$ from below. Two points behind the $p$ pairs have an inner product of at least $m_p \geq \theta$, by the definition of a chain. These are the intervals of the cells. In Lean, the theorem \lean{chain\_bounds} states the intervals that a chain provides, for arbitrary intervals of the first $p$ pairs, and the kernel compares them with the intervals of each cell (\lean{inSpec\_of\_chain}, \lean{cover}; \file{LeanCode/S3N7/Cover.lean}).
+
+\subsection{From the certificates to the cells}\label{sec:fit}
+
+(A4) The bound of a certificate (Theorem \ref{thm:typed}) is a statement about the labelled configurations whose inner products lie in the intervals of the certificate. The theorems \lean{excl\_of\_cert} and \lean{core\_of\_cert} turn it into the statements (C2) and (C3) about a cell: the certificate has the classes and the intervals of the cell, its penalties are zero or those of the cell c$_1$, and the sum of its constants is compared with $\tfrac{19}{2}$. These are comparisons of integers, which the kernel decides (\file{LeanCode/S3N7/Spec.lean}).
+
+\subsection{The local theorem}\label{sec:local}
+
+Let $a_1, a_2, b_1, b_2, c_1, c_2, c_3$ be unit vectors of $\R^4$. In the minimizer the pairs $a_1 a_2$ and $b_1 b_2$ are antipodal, the points $c_k$ form an equilateral triangle on a great circle, and all other inner products vanish. We write
+\begin{gather*}
+p = \langle a_1, a_2 \rangle, \qquad q = \langle b_1, b_2 \rangle, \qquad x_{ij} = \langle a_i, b_j \rangle, \\
+y_{ik} = \langle a_i, c_k \rangle, \qquad z_{ik} = \langle b_i, c_k \rangle, \qquad d_{kl} = \langle c_k, c_l \rangle + \tfrac12
+\end{gather*}
+for the inner products and their deviations from those of the minimizer: the deviations are $1 + p$, $1 + q$, the sixteen numbers $x_{ij}, y_{ik}, z_{ik}$, which we call the \emph{mixed} inner products, and the three numbers $d_{kl}$. The penalty of Section \ref{sec:cells-cert} is $P = (1 + p) + (1 + q) + \sum x^2 + \sum y^2 + \sum z^2 + \sum d^2$, and we write $\Sigma = (1+p)^2 + (1+q)^2 + \sum x^2 + \sum y^2 + \sum z^2 + \sum d^2$ for the sum of the squares of all twenty-one deviations.
+
+\begin{theorem}[Local theorem, (A5)]\label{thm:local}
+If $P \leq \tfrac{1}{600}$, then
+$$
+E \;\geq\; \frac{19}{2} + \frac{1}{100} \, \Sigma .
+$$
+\end{theorem}
+
+This is the theorem \lean{local\_core} (\file{LeanCode/S3N7/Local.lean}). The proof has four steps. Since $P \leq \tfrac{1}{600}$ and $1 + p, 1 + q \geq 0$, we have $0 \leq 1 + p, 1 + q \leq \tfrac{1}{600}$, and every other deviation is at most $\tfrac{1}{24}$ in absolute value, because $\tfrac{1}{600} < \tfrac{1}{576}$.
+
+\emph{Step 1: the potential.} For $-1 \leq t < 1$,
+$$
+f(t) = \tfrac14 + \tfrac18 (1 + t) + \frac{(1+t)^2}{8 \, (1-t)} \;\geq\; \tfrac14 + \tfrac18 (1+t) + \tfrac{1}{16} (1+t)^2 .
+$$
+In the same way $f(t) \geq \tfrac12 + \tfrac12 t + \tfrac{12}{25} t^2$ for $|t| \leq \tfrac{1}{24}$, and $f(t) \geq \tfrac13 + \tfrac29 d + \tfrac17 d^2$ for $d = t + \tfrac12$ with $|d| \leq \tfrac{1}{24}$: these are the Taylor polynomials of the first order of $f$ at $-1$, $0$ and $-\tfrac12$ with a lower bound for the remainder (\lean{taylor\_pair}, \lean{taylor\_zero}, \lean{taylor\_half}). The constant terms add up to $\tfrac24 + \tfrac{16}{2} + \tfrac33 = \tfrac{19}{2}$. Hence $E - \tfrac{19}{2} \geq L + R$ with
+\begin{align*}
+L &= \tfrac18 (1 + p) + \tfrac18 (1 + q) + \tfrac12 \Big( \sum x + \sum y + \sum z \Big) + \tfrac29 \sum d , \\
+R &= \tfrac{1}{16} (1+p)^2 + \tfrac{1}{16} (1+q)^2 + \tfrac{12}{25} \Big( \sum x^2 + \sum y^2 + \sum z^2 \Big) + \tfrac17 \sum d^2 .
+\end{align*}
+
+\emph{Step 2: the linear part.} Let $s = a_1 + a_2$, $r = b_1 + b_2$ and $w = c_1 + c_2 + c_3$; these vectors vanish at the minimizer. Then $|s|^2 = 2 (1 + p)$, $|r|^2 = 2 (1 + q)$, $|w|^2 = 2 \sum d$, and $\langle s, r \rangle$, $\langle s, w \rangle$, $\langle r, w \rangle$ are the sums of the $x$, the $y$ and the $z$. So
+$$
+L = \tfrac{1}{16} \big( |s|^2 + |r|^2 \big) + \tfrac19 |w|^2 + \tfrac12 \big( \langle s, r \rangle + \langle s, w \rangle + \langle r, w \rangle \big) ,
+$$
+a quadratic form in three vectors, which is not positive. The identity
+$$
+2 L + \tfrac{3}{16} \, |s - r|^2 + \tfrac{2}{35} \, \big| s + r - \tfrac{15}{8} w \big|^2 = \tfrac{207}{560} \, \big| s + r + \tfrac{220}{207} w \big|^2 + \tfrac{37}{6624} \, |w|^2
+$$
+shows
+\begin{equation}\label{eq:linear}
+L \;\geq\; - \tfrac{3}{32} \, |s - r|^2 - \tfrac{1}{35} \, \big| s + r - \tfrac{15}{8} w \big|^2 .
+\end{equation}
+
+\emph{Step 3: the frame.} The squared lengths on the right-hand side of \eqref{eq:linear} are of the second order in the deviations. To see this, let
+$$
+u_1 = \tfrac12 (a_1 - a_2), \qquad u_2 = \tfrac12 (b_1 - b_2), \qquad u_3 = \tfrac23 \big( c_1 - \tfrac12 c_2 - \tfrac12 c_3 \big), \qquad u_4 = c_2 - c_3 .
+$$
+At the minimizer the vectors $u_1, u_2, u_3, u_4 / \sqrt 3$ form an orthonormal basis of $\R^4$.
+
+\begin{lemma}[Frame bound]\label{lma:frame}
+Let $u_1, \dots, u_4 \in \R^4$ and $\Gamma_{kl} = \langle u_k, u_l \rangle$. Suppose that $|\Gamma_{11} - 1|$ and $|\Gamma_{22} - 1|$ are at most $\tfrac{1}{1200}$, that $|\Gamma_{33} - 1| \leq \tfrac{5}{108}$ and $|\Gamma_{44} - 3| \leq \tfrac{1}{12}$, and that $|\Gamma_{12}| \leq \tfrac{1}{24}$, $|\Gamma_{13}|, |\Gamma_{23}|, |\Gamma_{34}| \leq \tfrac{1}{18}$ and $|\Gamma_{14}|, |\Gamma_{24}| \leq \tfrac{1}{12}$. Then for every $v \in \R^4$
+$$
+\tfrac45 \, |v|^2 \;\leq\; \langle u_1, v \rangle^2 + \langle u_2, v \rangle^2 + \langle u_3, v \rangle^2 + \tfrac13 \langle u_4, v \rangle^2 .
+$$
+\end{lemma}
+
+For the proof let $\gamma \in \R^4$. With $2 \, |\Gamma_{kl} \gamma_k \gamma_l| \leq |\Gamma_{kl}| \, (\gamma_k^2 + \gamma_l^2)$ for $k < l \leq 3$ and $2 \, |\Gamma_{k4} \gamma_k \gamma_4| \leq |\Gamma_{k4}| \, (\tfrac12 \gamma_k^2 + 2 \gamma_4^2)$, the hypotheses give
+$$
+\Big| \sum_k \gamma_k u_k \Big|^2 = \sum_{k,l} \Gamma_{kl} \gamma_k \gamma_l \;\geq\; \tfrac45 \, \big( \gamma_1^2 + \gamma_2^2 + \gamma_3^2 + 3 \gamma_4^2 \big) .
+$$
+So the map $\gamma \mapsto \sum_k \gamma_k u_k$ of $\R^4$ to itself is injective, hence surjective. Let $v = \sum_k \gamma_k u_k$. Then $|v|^2 = \sum_k \gamma_k \langle u_k, v \rangle$, and by the inequality of Cauchy and Schwarz with the weights $1, 1, 1, 3$,
+\begin{gather*}
+|v|^4 \leq \big( \gamma_1^2 + \gamma_2^2 + \gamma_3^2 + 3 \gamma_4^2 \big) \, F \leq \tfrac54 \, |v|^2 \, F , \\
+F = \langle u_1, v \rangle^2 + \langle u_2, v \rangle^2 + \langle u_3, v \rangle^2 + \tfrac13 \langle u_4, v \rangle^2 ,
+\end{gather*}
+which is the claim (\lean{frame\_lower}).
+
+The entries of the Gram matrix of the frame are linear in the deviations: for example $\Gamma_{11} = 1 - \tfrac12 (1 + p)$, $\Gamma_{12} = \tfrac14 (x_{11} - x_{12} - x_{21} + x_{22})$, $\Gamma_{33} = 1 - \tfrac49 (d_{12} + d_{13} - \tfrac12 d_{23})$, $\Gamma_{44} = 3 - 2 d_{23}$ and $\Gamma_{34} = \tfrac23 (d_{12} - d_{13})$. With the bounds for the deviations, the hypotheses of Lemma \ref{lma:frame} hold (\lean{expand\_gram}, \lean{gram\_small}). For $v = s - r$ and $v = s + r - \tfrac{15}{8} w$ the inner products with the frame are linear in the deviations as well. Let
+$$
+A_1 = x_{11} + x_{12} - x_{21} - x_{22}, \qquad A_2 = x_{11} - x_{12} + x_{21} - x_{22},
+$$
+and for $k = 1, 2, 3$ let $m_k = y_{1k} - y_{2k}$, $m'_k = z_{1k} - z_{2k}$, $g_k = y_{1k} + y_{2k} - z_{1k} - z_{2k}$, $h_k = y_{1k} + y_{2k} + z_{1k} + z_{2k}$ and $\omega_k = \langle c_k, w \rangle$, so that $\omega_1 = d_{12} + d_{13}$, $\omega_2 = d_{12} + d_{23}$, $\omega_3 = d_{13} + d_{23}$. Since $(\lambda_1 - \tfrac12 \lambda_2 - \tfrac12 \lambda_3)^2 + \tfrac34 (\lambda_2 - \lambda_3)^2 = \tfrac12 \sum_{k<l} (\lambda_k - \lambda_l)^2$, the frame sums of the two vectors are
+\begin{align*}
+F_1 &= \tfrac14 A_1^2 + \tfrac14 A_2^2 + \tfrac29 \sum_{k<l} (g_k - g_l)^2 , \\
+F_2 &= \tfrac14 \Big( A_1 - \tfrac{15}{8} \sum_k m_k \Big)^2 + \tfrac14 \Big( A_2 - \tfrac{15}{8} \sum_k m'_k \Big)^2 + \tfrac29 \sum_{k<l} \Big( h_k - h_l - \tfrac{15}{8} (\omega_k - \omega_l) \Big)^2
+\end{align*}
+(\lean{expand\_frame}), and Lemma \ref{lma:frame} gives $|s - r|^2 \leq \tfrac54 F_1$ and $|s + r - \tfrac{15}{8} w|^2 \leq \tfrac54 F_2$.
+
+\emph{Step 4: a quadratic form.} With \eqref{eq:linear} and the two frame bounds,
+\begin{align*}
+E - \tfrac{19}{2} - \tfrac{1}{100} \Sigma \;\geq\; {} & \tfrac{21}{400} \big( (1+p)^2 + (1+q)^2 \big) + \tfrac{47}{100} \Big( \sum x^2 + \sum y^2 + \sum z^2 \Big) \\
+& + \tfrac{93}{700} \sum d^2 - \tfrac{15}{128} F_1 - \tfrac{1}{28} F_2 .
+\end{align*}
+It remains to show that $\tfrac{15}{128} F_1 + \tfrac{1}{28} F_2 \leq \tfrac{47}{100} ( \sum x^2 + \sum y^2 + \sum z^2 ) + \tfrac{93}{700} \sum d^2$. This is an inequality between quadratic forms in nineteen variables, and the difference of its two sides is a sum of squares (\lean{quad\_form}). With $A_3 = x_{11} + x_{12} + x_{21} + x_{22}$ and $A_4 = x_{11} - x_{12} - x_{21} + x_{22}$ one has $\sum x^2 = \tfrac14 (A_1^2 + A_2^2 + A_3^2 + A_4^2)$ and $y_{1k}^2 + y_{2k}^2 + z_{1k}^2 + z_{2k}^2 = \tfrac14 (g_k^2 + h_k^2) + \tfrac12 (m_k^2 + m_k'^2)$, so the form splits into forms in the variables $(A_1, m_k)$, $(A_2, m'_k)$, $(g_k)$, $(h_k, d_{kl})$ and $(A_3, A_4)$. With the identities $(\xi - \eta)^2 = 2 \xi^2 + 2 \eta^2 - (\xi + \eta)^2$, $(\xi - \eta)^2 = 3 \xi^2 + \tfrac32 \eta^2 - \tfrac12 (2 \xi + \eta)^2$ and $\sum_{k<l} (\lambda_k - \lambda_l)^2 = 3 \sum_k \lambda_k^2 - (\sum_k \lambda_k)^2$, the difference of the two sides is
+\begin{align*}
+& \tfrac{47}{400} \big( A_3^2 + A_4^2 \big) + \tfrac{6303}{89600} \big( A_1^2 + A_2^2 \big) + \tfrac{4181}{89600} \sum_k \big( m_k^2 + m_k'^2 \big) \\
+& + \tfrac{1}{112} \Big( A_1 + \tfrac{15}{8} \sum_k m_k \Big)^2 + \tfrac{1}{112} \Big( A_2 + \tfrac{15}{8} \sum_k m'_k \Big)^2 \\
+& + \tfrac{225}{3584} \sum_{k<l} \Big( (m_k - m_l)^2 + (m'_k - m'_l)^2 \Big) + \tfrac{63}{1600} \sum_k g_k^2 + \tfrac{5}{192} \Big( \sum_k g_k \Big)^2 \\
+& + \tfrac{129}{2800} \sum_k h_k^2 + \tfrac{1}{42} \Big( \sum_k h_k \Big)^2 + \tfrac{327}{44800} \sum d^2 + \tfrac{75}{1792} \Big( \sum d \Big)^2 \\
+& + \tfrac{1}{252} \sum_{k<l} \Big( 2 (h_k - h_l) + \tfrac{15}{8} (\omega_k - \omega_l) \Big)^2 ,
+\end{align*}
+a sum of $33$ squares with positive weights. In Lean the tactic \texttt{ring} verifies this identity. This proves Theorem \ref{thm:local}.
+
+\subsection{The lower bound}\label{sec:lower}
+
+(A6) Let $x$ be a configuration of seven distinct points of $\Sph^3$ with $E(x) \leq \tfrac{19}{2}$. By (C1) it is separated. It has a chain labelling, which lies in one of the seven cells by Lemma \ref{lma:cover}. By (C2) this is the cell c$_1$, and by (C3) its penalty is at most $\tfrac{1}{600}$. Theorem \ref{thm:local} for the points in the order of this labelling gives $E(x) \geq \tfrac{19}{2} + \tfrac{1}{100} \Sigma$. Hence $E(x) = \tfrac{19}{2}$ and $\Sigma = 0$: the labelled configuration has the inner products of $C^*$ (\lean{lower\_and\_contacts}, \file{LeanCode/S3N7/Minimum.lean}). A configuration with $E(x) > \tfrac{19}{2}$ needs no argument.
+
+\subsection{The case of equality}\label{sec:equality}
+
+(A7) Let $z_1, \dots, z_7$ be unit vectors of $\R^4$ with the inner products of $C^*$: $-1$ for the pairs $(1,2)$ and $(3,4)$, $-\tfrac12$ for the pairs of the points $5, 6, 7$, and $0$ for all other pairs. Then $z_2 = -z_1$ and $z_4 = -z_3$, and $z_7 = -z_5 - z_6$, because $|z_5 + z_6 + z_7|^2 = 3 - 3 = 0$. The vectors $z_1$, $z_3$, $z_5$ and $e = \tfrac{2 \sqrt 3}{3} (z_6 + \tfrac12 z_5)$ are orthonormal, so they form an orthonormal basis, and
+$$
+z_6 = -\tfrac12 z_5 + \tfrac{\sqrt 3}{2} e, \qquad z_7 = -\tfrac12 z_5 - \tfrac{\sqrt 3}{2} e .
+$$
+So the coordinates of the points in this basis are those of the points of $C^*$, and the matrix of the basis in the standard basis is orthogonal and maps $c_i$ to $z_i$ (\lean{congruent\_of\_contacts}, \file{LeanCode/S3N7/Equality.lean}).
+
+\subsection{The end of the proof}
+
+The statements (A1), (A6) and (A7) give Theorem \ref{thm:harmonic7} in coordinates from the statements (C2) and (C3) of the certificates (\lean{harmonic7\_of}); (C1) is used in (A6). The module \file{Certificates/Theorem/Harmonic7.lean} supplies (C2) and (C3) and states \lean{N7Cert.harmonic7}. Conversely, a configuration $x_i = U c_{\sigma(i)}$ has the energy of $C^*$, since an orthogonal map preserves the distances and the energy does not depend on the labelling; this direction of the equivalence is proved in \file{Showcase_WithProofs.lean}.
+
+\section{The proof in Lean}\label{sec:lean}
+
+The project uses Lean 4.33.0 and Mathlib. Apart from the statement file \file{Showcase.lean}, which has \lean{sorry} in the place of the proof, no file uses \lean{native\_decide}, \lean{sorry} or an additional axiom; the kernel of Lean evaluates the checkers on the certificates by \lean{decide +kernel}. Table \ref{tab:lean} lists the parts.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}p{0.36\textwidth}p{0.58\textwidth}@{}}
+\toprule
+files & contents \\
+\midrule
+\file{Showcase.lean} & the statement of Theorem \ref{thm:harmonic7} with Mathlib alone \\
+\file{Showcase_WithProofs.lean} & the same statement with its proof \\
+\file{LeanCode/S3N7/Statement.lean} & the theorem in coordinates, \lean{S3N7.Harmonic7} \\
+\file{LeanCode/S3N7/Separation.lean} & (C1) \\
+\file{LeanCode/S3N7/Kernel.lean} & the checker of the cells: the program of the slack, the checks of a pattern and of a certificate \\
+\file{LeanCode/S3N7/Hom.lean}, \file{Reading.lean}, \file{Tree.lean}, \file{Slack.lean} & soundness of the checker: the readings of the program, the trees, the slack as a function of the inner products \\
+\file{LeanCode/S3N7/Typed.lean}, \file{Cell.lean} & Theorem \ref{thm:typed} and the bound of a certificate \\
+\file{LeanCode/S3N7/Spec.lean}, \file{Cover.lean} & the seven cells; (A2), (A3), (A4) \\
+\file{LeanCode/S3N7/Local.lean} & (A5) \\
+\file{LeanCode/S3N7/Basic.lean}, \file{Cstar.lean}, \file{Minimum.lean}, \file{Equality.lean} & (A1), (A6), (A7) \\
+\file{LeanCode/CAP/}, \file{LeanCode/N14/} & the general library: packed numbers, Bernstein arrays, trees of bisections, the kernels of the three-point bound, the linear programming bound \\
+\file{Certificates/Cell*/} & the seven certificates, $633$ modules \\
+\file{Certificates/Theorem/Harmonic7.lean} & (C2), (C3) and \lean{N7Cert.harmonic7} \\
+\bottomrule
+\end{tabular}
+\medskip
+\caption{The parts of the proof in Lean.}\label{tab:lean}
+\end{table}
+
+The certificates of the seven cells are those of a computer-assisted proof of Theorem \ref{thm:harmonic7}, whose checker bisects boxes in floating-point arithmetic with outward rounding. For the kernel of Lean the same subdivision was repeated with integers, and the trees that it found have the same numbers of nodes. The local argument of that proof, a general theorem on critical configurations with a Schur complement, is replaced here by Theorem \ref{thm:local}, and its count of the near pairs by the chains of Section \ref{sec:chains}.
+
+\end{document}
